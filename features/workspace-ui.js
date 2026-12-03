@@ -20,7 +20,16 @@
         sync.addEventListener('click', () => { details.open = false; });
         sync.title = 'Synchroniser les prix et statistiques avec un dossier local';
         const settings = action('wm-toolbar-settings', 'Paramètres', () => { details.open = false; runtime.settings.openSettings(); }, 'wm-quiet-button');
-        menu.append(sync, settings); details.append(summary, menu); return details;
+        const support = document.createElement('a');
+        support.id = 'wm-support-link';
+        support.className = 'wm-tool-button wm-quiet-button wm-support-link';
+        support.href = 'https://buymeacoffee.com/clascheur';
+        support.target = '_blank';
+        support.rel = 'noopener noreferrer';
+        support.textContent = '☕ Soutenir le projet';
+        support.title = 'Offrir un café au développeur sur Buy Me a Coffee';
+        support.addEventListener('click', () => { details.open = false; });
+        menu.append(sync, settings, support); details.append(summary, menu); return details;
       }
       function ensureActivityButtons(bar) {
         if (!bar.querySelector('#wm-market-launch')) {
@@ -62,9 +71,18 @@
         const compact = bar.querySelector('[data-wm-compact-button]');
         if (compact && compact.parentElement !== menu) menu.prepend(compact);
         const legend = document.getElementById('wm-price-legend');
-        if (legend && legend.parentElement !== menu) {
-          const help = document.createElement('details'); help.className = 'wm-price-help';
-          const title = document.createElement('summary'); title.textContent = 'Comprendre les prix'; help.append(title, legend); menu.append(help);
+        const [help, ...extraHelp] = menu.querySelectorAll('.wm-price-help');
+        extraHelp.forEach(node => node.remove());
+        if (legend) {
+          const details = help || document.createElement('details');
+          if (!help) {
+            details.className = 'wm-price-help';
+            const title = document.createElement('summary'); title.textContent = 'Comprendre les prix';
+            details.append(title); menu.append(details);
+          }
+          if (legend.parentElement !== details) details.append(legend);
+        } else if (help) {
+          help.remove();
         }
         const sync = bar.querySelector('#wm-file-sync-launch');
         if (sync) sync.title = 'Synchronisation : ' + runtime.fileSync.getStatus();

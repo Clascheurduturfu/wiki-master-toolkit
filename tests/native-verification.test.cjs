@@ -65,8 +65,8 @@ test('packaged content scripts exist and contain no remote script-loader APIs', 
   const root = path.join(__dirname, '..');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json')));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '1.0.1');
-  assert.equal(manifest.version_name, '1.0.1 RC1');
+  assert.equal(manifest.version, '1.1');
+  assert.equal(manifest.version_name, '1.1 RC1');
   for (const group of manifest.content_scripts) {
     for (const file of [...group.js, ...group.css || []]) {
       const source = fs.readFileSync(path.join(root, file), 'utf8');

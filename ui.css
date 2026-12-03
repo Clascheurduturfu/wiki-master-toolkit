@@ -48,7 +48,11 @@ body.wm-dialog-open { overflow: hidden !important; }
   padding: 12px; background: var(--wm-surface); border: 1px solid var(--wm-border);
   border-radius: 12px; box-shadow: 0 12px 36px #0008;
 }
-.wm-tools-menu > button { width: 100%; text-align: left; }
+.wm-tools-menu > button, .wm-tools-menu > a.wm-tool-button {
+  width: 100%; text-align: left; box-sizing: border-box; text-decoration: none; display: flex; align-items: center;
+}
+.wm-settings-footer-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.wm-support-footer-link { padding: 0; font-size: 11px; }
 .wm-price-help { border-top: 1px solid var(--wm-border); padding-top: 10px; color: var(--wm-muted); font-size: 12px; }
 .wm-price-help > summary { cursor: pointer; }
 .wm-price-help .wm-price-legend { display: block; width: auto; padding: 0; margin: 10px 0 0; border: 0; background: none; }
@@ -118,7 +122,8 @@ body.wm-dialog-open { overflow: hidden !important; }
 .wm-settings-modal { background: var(--wm-surface); }
 .wm-settings-header, .wm-settings-footer { border-color: var(--wm-border); background: var(--wm-surface); }
 .wm-settings-body { padding: 20px 24px; }
-.wm-settings-section { border-color: var(--wm-border); background: var(--wm-raised); }
+.wm-settings-section + .wm-settings-section { margin-top: 18px; }
+.wm-settings-list { border-color: var(--wm-border); background: var(--wm-raised); border-radius: 12px; }
 .wm-file-sync-actions { gap: 10px; margin-top: 20px; }
 .wm-modal button[hidden] { display: none; }
 .wm-sync-backups { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--wm-border); }

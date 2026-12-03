@@ -333,9 +333,21 @@
         const footer = document.createElement('div');
         footer.className = 'wm-settings-footer';
 
+        const footerMeta = document.createElement('div');
+        footerMeta.className = 'wm-settings-footer-meta';
+
         const note = document.createElement('span');
         note.className = 'wm-settings-note';
         note.textContent = 'Les changements sont appliqués après rechargement de la page.';
+
+        const supportLink = document.createElement('a');
+        supportLink.className = 'wm-text-link wm-support-footer-link';
+        supportLink.href = 'https://buymeacoffee.com/clascheur';
+        supportLink.target = '_blank';
+        supportLink.rel = 'noopener noreferrer';
+        supportLink.textContent = '☕ Offrir un café';
+
+        footerMeta.append(note, supportLink);
 
         const actions = document.createElement('div');
         actions.className = 'wm-settings-actions';
@@ -393,7 +405,7 @@
         });
 
         actions.append(resetButton, cancelButton, applyButton);
-        footer.append(note, actions);
+        footer.append(footerMeta, actions);
 
         const close = () => {
           document.removeEventListener('keydown', onKeyDown);

@@ -225,3 +225,90 @@ test('a different rarity cannot be shown as the selected price and zero remains 
   assert.equal(ui.chooseAverage({ averages: { SR: 50 } }, null, 'R'), null);
   assert.equal(ui.chooseAverage({ averages: { R: 0 } }, null, 'R'), 0);
 });
+
+test('price-history endpoint fetches, picks latest weekly/monthly averages, and ignores recent-only /sales', async () => {
+  const historyBody = {
+    computed_at: '2026-11-21T04:25:00Z',
+    by_rarity: {
+      L: {
+        weekly: [
+          { start: '2026-11-16', avg: 2838, count: 38 },
+          { start: '2026-11-09', avg: 2626, count: 64 },
+          { start: '2026-11-23', avg: 9999, count: 0 }
+        ],
+        monthly: [{ start: '2026-11-01', avg: 2645, count: 173 }]
+      },
+      R: { weekly: [], monthly: [{ start: '2026-11-01', avg: 14, count: 2 }] },
+      C: { weekly: [{ start: '2026-11-16', avg: 0, count: 1 }], monthly: [] }
+    }
+  };
+  const p = page({ result: () => ({ status: 200, body: historyBody }) });
+  p.runtime.priceLoader.loadCacheForCards([{ id: ID, title: 'Twin Peaks', rarity: 'L' }]);
+  await p.flush();
+  assert.equal(p.calls[0].url, `/api/marketplace/cards/${ID}/price-history`);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.cache(ID).averages)), { L: 2838, R: 14, C: 0 });
+  assert.equal(p.bridge.prices.cardIdFromSummaryUrl(`/api/marketplace/cards/${ID}/price-history`), ID);
+  assert.equal(p.bridge.prices.cardIdFromSummaryUrl(`/api/marketplace/cards/${ID}/sales`), null);
+  assert.equal(p.bridge.prices.cardIdFromSummaryUrl(`/api/marketplace/cards/${ID}/sales?rarity=L`), null);
+  assert.throws(() => p.bridge.prices.averagesFromSummary({ recent: [{ final_price: 500, rarity: 'L' }] }), /Réponse invalide/);
+});
+
+test('empty price-history by_rarity is treated as valid unsold card and stale invalid-response work recovers on load', async () => {
+  const storage = new Map([
+    [KEY(ID), JSON.stringify({ fetchedAt: 1800000000000, ok: false, retryAfterMs: 900000, error: 'Réponse invalide' })],
+    ['wm_atlas_unpriced_cards_v1', JSON.stringify({ [ID]: { id: ID, title: 'Unsold', rarity: 'R', failures: 4, retryAt: 1800900000000 } })]
+  ]);
+  const p = page({ storage, result: () => ({ status: 200, body: { computed_at: '2026-11-21T04:25:00Z', by_rarity: {} } }) });
+  await p.advance(0);
+  assert.equal(p.calls.length, 1);
+  assert.equal(p.cache(ID).ok, true);
+  assert.deepEqual(p.cache(ID).averages, {});
+});
+
+test('passive fetch interception captures native /price-history requests', async () => {
+  const p = page({ result: () => ({ status: 200, body: { computed_at: '2026-11-21T04:25:00Z', by_rarity: { UR: { weekly: [{ start: '2026-11-16', avg: 420, count: 3 }] } } } }) });
+  windowIntercept(p);
+  await p.window.fetch(`/api/marketplace/cards/${ID}/price-history`);
+  await p.flush();
+  assert.equal(p.cache(ID).averages.UR, 420);
+});
+
+test('observed /price-history clears queued Limite du site status even on force-refreshed cards', async () => {
+  let limitHit = false;
+  const cards = Array.from({ length: 5 }, (_, index) => ({
+    ...CARD,
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    title: `Card ${index + 1}`
+  }));
+  const p = page({
+    result: () => limitHit
+      ? { status: 403, body: { code: 'automation_limit' } }
+      : { status: 200, body: { computed_at: '2026-11-21T04:25:00Z', by_rarity: { R: { weekly: [{ start: '2026-11-16', avg: 4 }] } } } }
+  });
+  limitHit = true;
+  p.runtime.priceLoader.loadCacheForCards(cards, { forceRarities: new Set(['R']) });
+  await p.flush();
+  // Cards 4 & 5 stayed in queued with forceIds active and show Limite du site.
+  assert.equal(p.runtime.priceLoader.getStatus(cards[3].id), 'Limite du site');
+  p.bridge.prices.captureSummaryResponse(`/api/marketplace/cards/${cards[3].id}/price-history`, {
+    computed_at: '2026-11-21T04:25:00Z',
+    by_rarity: { R: { weekly: [{ start: '2026-11-16', avg: 4 }] } }
+  });
+  assert.equal(p.cache(cards[3].id).averages.R, 4);
+  assert.equal(p.runtime.priceLoader.getStatus(cards[3].id), '');
+  assert.equal(p.runtime.priceLoader.isPending(cards[3].id), false);
+});
+
+test('burst pacing spreads large batches instead of hammering all cards at once', async () => {
+  const cards = Array.from({ length: 25 }, (_, index) => ({
+    ...CARD,
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    title: `Card ${index + 1}`
+  }));
+  const p = page({ result: () => ({ status: 200, body: { computed_at: '2026-11-21T04:25:00Z', by_rarity: { R: { weekly: [{ start: '2026-11-16', avg: 10 }] } } } }) });
+  p.runtime.priceLoader.loadCacheForCards(cards);
+  await p.flush();
+  assert.ok(p.calls.length <= 18 && p.calls.length >= 12, `expected burst capped smoothly, got ${p.calls.length}`);
+  await p.advance(35000);
+  assert.equal(p.calls.length, 25);
+});

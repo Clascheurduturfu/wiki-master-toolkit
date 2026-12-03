@@ -4,7 +4,19 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import zipfile
+
+
+def package_slug(manifest):
+    version = manifest['version']
+    version_name = str(manifest.get('version_name') or '').strip()
+    if version_name.startswith(version):
+        suffix = version_name[len(version):].strip().lower()
+        suffix = re.sub(r'[^a-z0-9]+', '-', suffix).strip('-')
+        if suffix:
+            return f'{version}-{suffix}'
+    return f'{version}-rc1'
 
 
 def main():
@@ -13,7 +25,7 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     manifest = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
-    output = args.output or root / 'releases' / f'wiki-master-toolkit-{manifest["version"]}-rc1.zip'
+    output = args.output or root / 'releases' / f'wiki-master-toolkit-{package_slug(manifest)}.zip'
     files = {'manifest.json', 'PRIVACY.md', 'ATTRIBUTION.md', 'docs/UPSTREAM-README.fr.md'}
     files.update(p.name for p in root.iterdir() if p.is_file() and p.suffix in {'.js', '.css'})
     for directory in ['bridge', 'features', 'icons']:

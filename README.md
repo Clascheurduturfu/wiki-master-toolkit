@@ -108,7 +108,7 @@ Les propositions se font sur une branche dédiée et par pull request. **`toolki
 
 ### Mise à jour 1.1 RC1 — 3 décembre 2026
 
-- Réparation du chargement des prix via `/api/marketplace/cards/{id}/price-history` suite aux changements du site, avec gestion des rafales, reprise après `Limite du site` et mise à jour immédiate du statut lors des actualisations manuelles.
+- Réparation du chargement des prix via `/api/marketplace/cards/{id}/price-history` suite aux changements du site, avec cadence calée sur la limite du site (28 req/min), reprise au changement de minute après `Limite du site` et mise à jour immédiate du statut lors des actualisations manuelles.
 - Correction des bordures carrées dans les paramètres et de la duplication du menu « Comprendre les prix ».
 - Ajout d’un lien discret de soutien vers Buy Me a Coffee.
 

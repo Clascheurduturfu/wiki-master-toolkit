@@ -10,12 +10,10 @@
       } = runtime.core;
       const WORK_KEY = 'wm_atlas_unpriced_cards_v1';
       const PAUSE_KEY = 'wm_atlas_price_pause_v1';
-      const BURST_WINDOW_MS = 30 * 1000;
-      const BURST_FREE = 12;
-      const BURST_MAX = 18;
-      const STEADY_GAP_MS = 450;
-      const RATE_WINDOW_MS = 10 * 60 * 1000;
-      const RATE_MAX = 85;
+      // WikiMasters enforces a fixed 30 req/min bucket across /price-history and /sales.
+      // Capping at 28 req / 60s leaves room for manual site lookups without tripping 403.
+      const RATE_WINDOW_MS = 60 * 1000;
+      const RATE_MAX = 28;
       const queued = [], queuedIds = new Set(), inFlightIds = new Set();
       const pendingByRequestId = new Map(), forceIds = new Set(), errors = new Map();
       const bulkPendingIds = new Set();
@@ -23,8 +21,11 @@
       const dispatchTimes = [];
       const savedWork = new Map(Object.entries(storageGet(WORK_KEY)[WORK_KEY] || {}));
       let activeRequests = 0, bulkBatchActive = false, bulkTotal = 0, wakeTimer;
-      let lastDispatchAt = 0, automationLimitStreak = 0;
       let pause = storageGet(PAUSE_KEY)[PAUSE_KEY] || null;
+      if (pause?.label === 'Limite du site' && pause.until > Date.now() + 62000) {
+        pause = { ...pause, until: Date.now() + 62000 };
+        storageSet({ [PAUSE_KEY]: pause });
+      }
 
       // Clear stale "Réponse invalide" failures from pre-1.1 /sales responses so upgraded sessions recover immediately.
       for (const [id, work] of savedWork) {
@@ -111,18 +112,12 @@
       }
       function nextDispatchAt(now) {
         pruneDispatchTimes(now);
-        if (dispatchTimes.length >= RATE_MAX) return dispatchTimes[dispatchTimes.length - RATE_MAX] + RATE_WINDOW_MS;
-        const burstCutoff = now - BURST_WINDOW_MS;
-        const burstStart = dispatchTimes.findIndex(time => time > burstCutoff);
-        const burstCount = burstStart < 0 ? 0 : dispatchTimes.length - burstStart;
-        if (burstCount >= BURST_MAX) return dispatchTimes[dispatchTimes.length - BURST_MAX] + BURST_WINDOW_MS;
-        if (burstCount >= BURST_FREE && lastDispatchAt) return Math.max(now, lastDispatchAt + STEADY_GAP_MS);
+        if (dispatchTimes.length >= RATE_MAX) return dispatchTimes[dispatchTimes.length - RATE_MAX] + RATE_WINDOW_MS + 250;
         return now;
       }
       function recordDispatch(now) {
         pruneDispatchTimes(now);
         dispatchTimes.push(now);
-        lastDispatchAt = now;
       }
       function pumpQueue() {
         const persistedPause = storageGet(PAUSE_KEY)[PAUSE_KEY];
@@ -183,7 +178,6 @@
       }
       function saveSuccess(detail) {
         if (!detail.id || !detail.averages || typeof detail.averages !== 'object') return;
-        if (!detail.shared) automationLimitStreak = 0;
         const entry = { fetchedAt: detail.fetchedAt || Date.now(), averages: detail.averages, ok: true, retryAfterMs: null };
         cacheMemory.set(detail.id, entry);
         storageSet({ [cacheKey(detail.id)]: entry });
@@ -200,6 +194,12 @@
         }
         runtime.priceUi.renderKnownCard(detail.id);
       }
+      function automationCooldownMs(detail, now) {
+        if (detail.hasRetryAfter) return Math.max(5000, Number(detail.retryAfterMs) || 60000);
+        const refNow = Number.isFinite(detail.serverNow) ? detail.serverNow : now;
+        const nextMinute = (Math.floor(refNow / 60000) + 1) * 60000 + 2000;
+        return Math.max(5000, Math.min(62000, nextMinute - refNow));
+      }
       function finishRequest(detail) {
         const id = pendingByRequestId.get(detail.requestId);
         if (!id) return;
@@ -213,7 +213,9 @@
           errors.set(id, label);
           const work = savedWork.get(id);
           const failures = (work?.failures || 0) + 1;
-          const retryAfterMs = Math.max(Number(detail.retryAfterMs) || ERROR_CACHE_TTL, Math.min(900000, ERROR_CACHE_TTL * 2 ** Math.min(failures - 1, 4)));
+          const retryAfterMs = detail.automationLimit
+            ? automationCooldownMs(detail, Date.now())
+            : Math.max(Number(detail.retryAfterMs) || ERROR_CACHE_TTL, Math.min(900000, ERROR_CACHE_TTL * 2 ** Math.min(failures - 1, 4)));
           const old = goodPrice(id);
           // Failed manual refreshes never replace a successful persistent price.
           if (old) {
@@ -231,12 +233,10 @@
             if (work && transient) enqueue(id);
           }
           if ([401, 403, 429].includes(detail.status)) {
-            let minPause = detail.status === 429 ? 1000 : 120000;
-            if (detail.automationLimit) {
-              automationLimitStreak++;
-              minPause = automationLimitStreak === 1 ? 60000 : automationLimitStreak === 2 ? 120000 : 300000;
-            }
-            pause = { until: Date.now() + Math.max(minPause, retryAfterMs), label };
+            const pauseMs = detail.automationLimit
+              ? retryAfterMs
+              : Math.max(detail.status === 429 ? 1000 : 120000, retryAfterMs);
+            pause = { until: Date.now() + pauseMs, label };
             storageSet({ [PAUSE_KEY]: pause });
           }
           persistWork(); runtime.priceUi.renderKnownCard(id);

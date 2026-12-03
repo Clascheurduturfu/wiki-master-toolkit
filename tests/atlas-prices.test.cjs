@@ -299,8 +299,8 @@ test('observed /price-history clears queued Limite du site status even on force-
   assert.equal(p.runtime.priceLoader.isPending(cards[3].id), false);
 });
 
-test('burst pacing spreads large batches instead of hammering all cards at once', async () => {
-  const cards = Array.from({ length: 25 }, (_, index) => ({
+test('minute pacing caps bursts at 28 req/60s and resumes cleanly on the next minute', async () => {
+  const cards = Array.from({ length: 35 }, (_, index) => ({
     ...CARD,
     id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
     title: `Card ${index + 1}`
@@ -308,7 +308,30 @@ test('burst pacing spreads large batches instead of hammering all cards at once'
   const p = page({ result: () => ({ status: 200, body: { computed_at: '2026-11-21T04:25:00Z', by_rarity: { R: { weekly: [{ start: '2026-11-16', avg: 10 }] } } } }) });
   p.runtime.priceLoader.loadCacheForCards(cards);
   await p.flush();
-  assert.ok(p.calls.length <= 18 && p.calls.length >= 12, `expected burst capped smoothly, got ${p.calls.length}`);
-  await p.advance(35000);
-  assert.equal(p.calls.length, 25);
+  assert.equal(p.calls.length, 28);
+  await p.advance(61000);
+  assert.equal(p.calls.length, 35);
+});
+
+test('automation_limit waits only until the next server minute rollover and retries all cards', async () => {
+  let blocked = true;
+  const cards = Array.from({ length: 4 }, (_, index) => ({
+    ...CARD,
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    title: `Card ${index + 1}`
+  }));
+  const p = page({
+    now: Date.parse('2026-12-03T15:35:48Z'),
+    result: () => blocked
+      ? { status: 403, body: { code: 'automation_limit' } }
+      : { status: 200, body: { computed_at: '2026-11-21T04:25:00Z', by_rarity: { R: { weekly: [{ start: '2026-11-16', avg: 19 }] } } } }
+  });
+  p.runtime.priceLoader.loadCacheForCards(cards);
+  await p.flush();
+  assert.equal(p.calls.length, 3);
+  blocked = false;
+  // Next minute (:00 + 2s from :48) is ~14s away, not 2–5 minutes.
+  await p.advance(15000);
+  assert.equal(p.calls.length, 7);
+  for (const card of cards) assert.equal(p.cache(card.id).averages.R, 19);
 });

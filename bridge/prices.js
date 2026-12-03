@@ -97,7 +97,10 @@
               error.automationLimit = body?.code === 'automation_limit';
               const retry = response.headers.get('Retry-After');
               const seconds = Number(retry);
-              error.retryAfterMs = retry ? Math.max(1000, Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retry) - Date.now()) : 60000;
+              const rawDate = response.headers.get('Date');
+              const serverNow = rawDate && !/^\d+(?:\.\d+)?$/.test(rawDate.trim()) ? Date.parse(rawDate) : NaN;
+              if (Number.isFinite(serverNow)) error.serverNow = serverNow;
+              error.retryAfterMs = retry ? Math.max(1000, Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retry) - Date.now()) : null;
               throw error;
             }
             const json = await response.json().catch(() => { throw new Error('Réponse invalide'); });
@@ -116,7 +119,10 @@
         window.dispatchEvent(new CustomEvent('wm-average-response', {
           detail: {
             requestId, id, ok: false, status: lastError?.status || null,
-            automationLimit: Boolean(lastError?.automationLimit), retryAfterMs: lastError?.retryAfterMs || 60000,
+            automationLimit: Boolean(lastError?.automationLimit),
+            retryAfterMs: lastError?.retryAfterMs ?? 60000,
+            hasRetryAfter: lastError?.retryAfterMs != null,
+            serverNow: lastError?.serverNow || null,
             error: lastError?.name === 'AbortError' ? 'Délai dépassé' : String(lastError?.message || 'Erreur réseau')
           }
         }));

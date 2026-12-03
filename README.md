@@ -2,7 +2,7 @@
 
 **Les prix, la collection, les paquets et le marché WikiMasters dans une seule interface.**
 
-![Version 1.1 RC1](https://img.shields.io/badge/version-1.1_RC1-a78bfa)
+![Version 1.1](https://img.shields.io/badge/version-1.1-a78bfa)
 ![Chrome Manifest V3](https://img.shields.io/badge/Chrome-Manifest_V3-34d399)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy_Me_A_Coffee-clascheur-ffdd00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/clascheur)
 
@@ -104,9 +104,9 @@ Aucune compilation n’est nécessaire. Avec **Node.js 22 ou plus récent**, les
 node --test tests/*.test.cjs tests/*.test.js
 ```
 
-Les propositions se font sur une branche dédiée et par pull request. **`toolkit`** contient cette version ; **`main`** conserve l’historique d’origine. Les notes techniques peuvent utiliser les anciens numéros internes Atlas, distincts de la version publique **1.1 RC1**.
+Les propositions se font sur une branche dédiée et par pull request. **`toolkit`** contient cette version ; **`main`** conserve l’historique d’origine. Les notes techniques peuvent utiliser les anciens numéros internes Atlas, distincts de la version publique **1.1**.
 
-### Mise à jour 1.1 RC1 — 3 décembre 2026
+### Mise à jour 1.1 — 3 décembre 2026
 
 - Réparation du chargement des prix via `/api/marketplace/cards/{id}/price-history` suite aux changements du site, avec cadence calée sur la limite du site (28 req/min), reprise au changement de minute après `Limite du site` et mise à jour immédiate du statut lors des actualisations manuelles.
 - Correction des bordures carrées dans les paramètres et de la duplication du menu « Comprendre les prix ».

@@ -128,7 +128,7 @@ test('repeated workspaceUi.render() calls do not duplicate "Comprendre les prix"
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'features/workspace-ui.js'), 'utf8'), context);
 
   const ui = window.__wmAverageFeatures.workspaceUi.create({
-    core: { VERSION: '1.1 RC1' },
+    core: { VERSION: '1.1' },
     fileSync: { openDialog() {}, getStatus: () => 'Non configurée' },
     settings: { openSettings() {} },
     activity: { openMarket() {}, openAchievements() {}, renderDetailFollow() {} }

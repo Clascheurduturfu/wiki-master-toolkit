@@ -11,6 +11,8 @@ import zipfile
 def package_slug(manifest):
     version = manifest['version']
     version_name = str(manifest.get('version_name') or '').strip()
+    if not version_name or version_name == version:
+        return version
     if version_name.startswith(version):
         suffix = version_name[len(version):].strip().lower()
         suffix = re.sub(r'[^a-z0-9]+', '-', suffix).strip('-')
